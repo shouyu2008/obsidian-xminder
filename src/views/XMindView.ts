@@ -31,6 +31,7 @@ interface InternalApp extends App {
 interface ExtendedMindElixirInstance {
   linkDiv?: (this: MindElixirInstance) => void;
   nodeData: LocalNodeObj;
+  beginEdit: (el?: Topic) => Promise<void>;
   refresh: (data?: LocalMindElixirData) => void;
   moveNodeBefore: (nodes: Topic[], target: Topic) => void | Promise<void>;
   moveNodeAfter: (nodes: Topic[], target: Topic) => void | Promise<void>;
@@ -308,7 +309,35 @@ export class XMindView extends FileView {
           return data;
         };
 
-        // 5. Layout safety: Force refresh after any drag ends regardless of success.
+        // 5. Node editing: mind-elixir overlays an absolutely positioned
+        // #input-box on the topic and writes that overlay geometry as inline
+        // styles, so the topic never grows with the text. Re-style the box here
+        // (a stylesheet cannot beat an inline style without !important) and mark
+        // the topic with .xmind-editing, which the stylesheet uses to hide the
+        // original text and to give the topic an intrinsic width.
+        const originalBeginEdit = mind.beginEdit.bind(mind);
+        mind.beginEdit = (tpc?: Topic): Promise<void> => {
+          const result = originalBeginEdit(tpc);
+          if (tpc && tpc.instanceOf(HTMLElement)) {
+            const input = tpc.querySelector(":scope > #input-box");
+            if (input && input.instanceOf(HTMLElement)) {
+              tpc.addClass("xmind-editing");
+              input.setCssStyles({
+                position: "static",
+                display: "inline-block",
+                width: "auto",
+                minWidth: "0",
+                padding: "0",
+                margin: "0",
+                backgroundColor: "transparent",
+              });
+              input.addEventListener("blur", () => tpc.removeClass("xmind-editing"));
+            }
+          }
+          return result;
+        };
+
+        // 6. Layout safety: Force refresh after any drag ends regardless of success.
         // This handles "release without snap" cases by resetting the absolute layout.
         const mapCanvas = wrapper.querySelector(".map-canvas");
         if (mapCanvas && mapCanvas.instanceOf(HTMLElement)) {

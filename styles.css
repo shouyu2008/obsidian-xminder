@@ -588,49 +588,27 @@ body .xmind-embed-container .map-container {
 
 /* --------------------------------------------------------------------------
    Fix: node editing appearance
-   While a node is edited, mind-elixir overlays an absolutely positioned
-   #input-box on the topic and leaves the topic at its pre-edit size. That
-   causes two problems:
+   mind-elixir overlays an absolutely positioned #input-box on the topic and
+   leaves the topic at its pre-edit size. That causes two problems:
      1. the original span.text stays visible behind the input (text over text);
      2. as soon as the typed text is wider than the node, the input box escapes
         the node box and overlaps its neighbours.
-   Hiding the original text and taking it out of the layout lets the topic be
-   sized by the input box, so the node grows and wraps exactly like it will
-   after the edit.
-   `:has(> #input-box)` is used instead of a custom-element type selector so the
-   rule stays valid for the stylesheet linter, and no JavaScript is involved, so
-   it keeps working across mind-elixir re-renders.
+   XMindView patches beginEdit to move the input box into the topic's flow (the
+   overlay geometry is written as inline styles, which only an inline write can
+   override) and marks the topic with .xmind-editing. The topic is then sized by
+   the input box, so the node grows and wraps exactly like it will after the
+   edit, while the original text is hidden so the two never overlap.
+
+   The topic also needs an intrinsic width: topic and input box would otherwise
+   size each other (both shrink-to-fit) and the pair collapses to one character,
+   which stacks the text vertically.
    -------------------------------------------------------------------------- */
-.xmind-mind-wrapper .map-container :has(> #input-box) > .text,
-body .xmind-embed-container .map-container :has(> #input-box) > .text {
-  display: none !important;
+.xmind-mind-wrapper .map-container [data-nodeid].xmind-editing {
+  width: max-content;
 }
 
-/* While editing, the topic and the in-flow input box would each be sized by the
-   other (both are shrink-to-fit), and Chrome resolves that cycle by collapsing
-   the pair to a single character - the text then stacks vertically. Giving the
-   topic an intrinsic width breaks the cycle: the input box hugs the text and
-   pre-wrap still wraps very long text at the topic's max-width. */
-.xmind-mind-wrapper .map-container :has(> #input-box),
-body .xmind-embed-container .map-container :has(> #input-box) {
-  width: max-content !important;
-}
-
-/* Let the input box take part in the topic's own flow instead of floating above
-   it, and size exactly like the span.text it replaces (inline-block +
-   width:auto). mind-elixir also sets an inline `min-width: <topic width - 8>`
-   which only made sense for the floating overlay - in flow it is wider than the
-   text and would widen the node the moment editing starts, so it is
-   neutralised. The padding/margin/background it copied from the topic are
-   dropped for the same reason: the topic still provides them. */
-.xmind-mind-wrapper .map-container [data-nodeid] > #input-box,
-body .xmind-embed-container .map-container [data-nodeid] > #input-box {
-  position: static !important;
-  display: inline-block !important;
-  width: auto !important;
-  min-width: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  background-color: transparent !important;
+.xmind-mind-wrapper .map-container [data-nodeid].xmind-editing > .text,
+body .xmind-embed-container .map-container [data-nodeid].xmind-editing > .text {
+  display: none;
 }
 
