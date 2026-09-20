@@ -55,6 +55,9 @@ export class XMindView extends FileView {
   private allSheets: XMindData[] = [];
   /** Index of the currently displayed sheet */
   private activeSheetIndex = 0;
+  /** Header title element while it is being edited in place */
+  private headerTitleEl: HTMLElement | null = null;
+  private headerRenameRegistered = false;
 
   constructor(leaf: WorkspaceLeaf, plugin: XMindPlugin) {
     super(leaf);
@@ -156,6 +159,7 @@ export class XMindView extends FileView {
   // -------------------------------------------------------------------------
 
   async onLoadFile(file: TFile): Promise<void> {
+    this.registerHeaderRename();
     try {
       const buffer = await this.app.vault.adapter.readBinary(
         normalizePath(file.path)
@@ -246,11 +250,6 @@ export class XMindView extends FileView {
       extendedMind.linkDiv = linkDiv;
 
       this.mind.init(data);
-
-      // Patch: Fix node editing text display issue
-      // When editing a node, the original text element should be hidden
-      // to avoid showing "new node" alongside the input box
-      this.patchNodeEditingDisplay();
 
       // Patch: allow dropping nodes onto root and fix drag-and-drop edge cases
       if (extendedMind.nodeData) {
@@ -756,70 +755,128 @@ export class XMindView extends FileView {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Rename from the view header
+  // -------------------------------------------------------------------------
+
   /**
-   * Patch to fix the node editing display issue
-   * When editing a node, the original text span should be hidden to prevent
-   * showing "new node" alongside the input box, especially on deep nodes (level 3+)
-   * We use visibility: hidden instead of display: none to preserve layout calculations
+   * Clicking the file name in Obsidian's view header makes it editable in
+   * place and hides the folder breadcrumb, so the header itself is the rename
+   * UI. The title element is made contenteditable rather than swapped for an
+   * <input>, so no box appears - just a caret, like renaming a file elsewhere
+   * in Obsidian.
+   *
+   * The handler is delegated from `containerEl` because Obsidian re-creates the
+   * title element whenever the header updates.
    */
-  private patchNodeEditingDisplay(): void {
-    if (!this.mind || !this.contentEl) return;
+  private registerHeaderRename(): void {
+    if (this.headerRenameRegistered) return;
+    this.headerRenameRegistered = true;
 
-    const mapCanvas = this.contentEl.querySelector(".map-canvas");
-    if (!mapCanvas || !mapCanvas.instanceOf(HTMLElement)) return;
-
-    // Track which text spans are currently hidden due to editing
-    const hiddenTextSpans = new WeakMap<HTMLElement, HTMLElement>();
-
-    // Use MutationObserver with precise targeting: only observe direct children of map-canvas
-    // and specifically look for input-box elements. This minimizes performance impact.
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (mutation.type === "childList") {
-          // Only process addedNodes/removedNodes, not all descendants
-          for (const node of Array.from(mutation.addedNodes)) {
-            if (node.instanceOf(HTMLElement) && node.id === "input-box") {
-              // Found the input-box element, now hide the original text span
-              const meTpc = node.parentElement?.closest("me-tpc");
-              if (meTpc && meTpc.instanceOf(HTMLElement)) {
-                const textSpan = meTpc.querySelector("span.text");
-                 if (textSpan && textSpan.instanceOf(HTMLElement)) {
-                   // Use visibility: hidden instead of display: none
-                   // This keeps the element in the layout but makes it invisible
-                   textSpan.setCssStyles({ visibility: "hidden" });
-                   hiddenTextSpans.set(node, textSpan);
-                 }
-              }
-            }
-          }
-
-          for (const node of Array.from(mutation.removedNodes)) {
-            if (node.instanceOf(HTMLElement) && node.id === "input-box") {
-              // Input-box removed, restore the text span
-              const textSpan = hiddenTextSpans.get(node);
-               if (textSpan && textSpan.instanceOf(HTMLElement)) {
-                 // Restore visibility
-                 textSpan.setCssStyles({ visibility: "visible" });
-               }
-            }
-          }
-        }
-      }
+    this.registerDomEvent(this.containerEl, "click", (evt: MouseEvent) => {
+      // targetNode + instanceOf are cross-window safe (popout windows)
+      const target = evt.targetNode;
+      if (!target?.instanceOf(HTMLElement)) return;
+      const titleEl = target.closest(".view-header-title");
+      if (!titleEl?.instanceOf(HTMLElement) || this.headerTitleEl) return;
+      evt.preventDefault();
+      evt.stopPropagation();
+      this.startHeaderRename(titleEl);
     });
+  }
 
-    // Only observe me-tpc elements (node containers) for input-box additions
-    // This is more targeted than observing the entire map-canvas
-    const meRoot = mapCanvas.querySelector("me-root");
-    if (meRoot && meRoot.instanceOf(HTMLElement)) {
-      // Observe me-tpc elements (the direct containers that will have input-box as child)
-      observer.observe(meRoot, { childList: true, subtree: true });
-    } else {
-      // Fallback: observe map-canvas if me-root not found
-      observer.observe(mapCanvas, { childList: true, subtree: true });
+  /** Make the header title editable, then commit or restore it. */
+  private startHeaderRename(titleEl: HTMLElement): void {
+    const file = this.file;
+    const container = titleEl.parentElement;
+    if (!file || !container) return;
+    const t = i18n.t();
+
+    container.addClass("xmind-header-renaming");
+    titleEl.addClass("xmind-header-editing");
+    titleEl.contentEditable = "plaintext-only";
+    titleEl.spellcheck = false;
+    titleEl.setAttribute("aria-label", t.view.renameFile);
+    this.headerTitleEl = titleEl;
+
+    // focus first, then select the whole name so typing replaces it
+    titleEl.focus();
+    const range = activeDocument.createRange();
+    range.selectNodeContents(titleEl);
+    const selection = activeWindow.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+
+    let finished = false;
+    const onKeydown = (evt: KeyboardEvent): void => {
+      if (evt.isComposing) return;
+      if (evt.key === "Enter") {
+        evt.preventDefault();
+        finish(true);
+      } else if (evt.key === "Escape") {
+        evt.preventDefault();
+        finish(false);
+      }
+    };
+    const onBlur = (): void => finish(true);
+
+    const finish = (commit: boolean): void => {
+      if (finished) return;
+      finished = true;
+      const next = (titleEl.textContent ?? "").trim();
+
+      titleEl.removeEventListener("keydown", onKeydown);
+      titleEl.removeEventListener("blur", onBlur);
+      titleEl.removeAttribute("contenteditable");
+      titleEl.removeClass("xmind-header-editing");
+      container.removeClass("xmind-header-renaming");
+      this.headerTitleEl = null;
+
+      if (!commit || !next || next === file.basename) {
+        titleEl.textContent = file.basename;
+        return;
+      }
+
+      // keep the typed name on screen until the rename settles
+      titleEl.textContent = next;
+      void this.renameTo(next).then(() => {
+        // Obsidian usually refreshes the header itself; keep it correct either way.
+        const title = this.containerEl.querySelector(".view-header-title");
+        if (title) title.textContent = this.file?.basename ?? file.basename;
+      });
+    };
+
+    titleEl.addEventListener("keydown", onKeydown);
+    titleEl.addEventListener("blur", onBlur);
+  }
+
+  /** Rename the current file. Returns true when a rename actually happened. */
+  private async renameTo(next: string): Promise<boolean> {
+    const file = this.file;
+    if (!file) return false;
+
+    const t = i18n.t();
+    const invalid = /[\\/:*?"<>|#^[\]]/.test(next);
+    if (!next || invalid || next === file.basename) return false;
+
+    const parentPath = file.parent?.path ?? "";
+    const newPath = normalizePath(
+      parentPath ? `${parentPath}/${next}.xmind` : `${next}.xmind`
+    );
+
+    if (this.app.vault.getAbstractFileByPath(newPath)) {
+      new Notice(t.notices.nameTaken.replace("{name}", next));
+      return false;
     }
 
-    // Clean up observer when mind is destroyed
-    this.register(() => observer.disconnect());
+    try {
+      await this.app.fileManager.renameFile(file, newPath);
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      new Notice(t.notices.renameFailed.replace("{error}", msg));
+      return false;
+    }
   }
 
   private destroyMind(): void {
@@ -865,7 +922,9 @@ export class XMindView extends FileView {
       // Sync current sheet edits, then save all sheets
       this.syncCurrentSheetData();
       const buffer = await serializeXMind({ sheets: this.allSheets });
-      await this.app.vault.adapter.writeBinary(normalizePath(this.file.path), buffer);
+      // Save through the Vault API so Obsidian's file index and modification
+      // time stay in sync (vault.adapter writes bypass the Vault cache).
+      await this.app.vault.modifyBinary(this.file, buffer);
       this.isDirty = false;
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);

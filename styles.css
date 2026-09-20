@@ -16,6 +16,30 @@
   padding: 0;
 }
 
+/* --------------------------------------------------------------------------
+   Inline rename from the view header
+   Clicking the file name in Obsidian's view header makes the title itself
+   editable in place and hides the folder breadcrumb. No box is drawn - the
+   caret alone signals the edit state, matching how Obsidian renames files
+   elsewhere. Scoped to this view type so no other view is affected.
+   -------------------------------------------------------------------------- */
+.workspace-leaf-content[data-type="xmind-view"] .view-header-title {
+  cursor: text;
+}
+
+.workspace-leaf-content[data-type="xmind-view"]
+  .view-header-title-container.xmind-header-renaming
+  .view-header-title-parent {
+  display: none;
+}
+
+.workspace-leaf-content[data-type="xmind-view"] .view-header-title.xmind-header-editing {
+  min-width: 0;
+  color: var(--text-normal);
+  caret-color: var(--text-normal);
+  outline: none;
+}
+
 /* The div that mind-elixir mounts into */
 .xmind-mind-wrapper {
   flex: 1;
@@ -189,13 +213,21 @@ body .markdown-source-view.mod-cm6 .cm-content .internal-embed[src$=".xmind"] {
    -------------------------------------------------------------------------- */
 
 /*
- * DOM structure (SIDE mode):
+ * DOM structure (SIDE mode) — one me-wrapper per level:
  *
- *   me-main.lhs  (direction:rtl — child nodes appear LEFT of parent via rtl)
- *     me-wrapper  (display:block, width:fit-content)
- *       me-parent  (inline-block, vertical-align:middle) ← level-2 node
- *       me-children (inline-block, vertical-align:middle) ← sub-nodes list
- *         me-wrapper × N  ← one per child node
+ *   me-main.lhs        (direction:rtl — child nodes appear LEFT of the parent)
+ *     me-wrapper       ← level 1
+ *       me-parent
+ *         me-tpc       ([data-nodeid], the visible node)
+ *         me-children
+ *           me-wrapper ← level 2
+ *             me-parent
+ *               me-tpc
+ *               me-children
+ *                 ...    (repeats; the root topic sits directly in me-root)
+ *
+ * A topic's depth is therefore the number of me-wrapper ancestors above it,
+ * which is what LayoutEngine.tagTopicLevels() writes into data-level.
  *
  * ROOT CAUSE OF LHS CROWDING:
  *   me-wrapper is display:block and left-aligns within its container by default.
@@ -247,32 +279,73 @@ body .xmind-mind-wrapper .map-container :is(.lhs, .rhs) > * {
   margin-right: 50px;
 }
 
-/* Ensure consistent horizontal spacing for both sides
- * Increase vertical breathing room to prevent node overlap with long text */
-body .xmind-mind-wrapper .map-container :is(.lhs, .rhs) * > *:last-child > * {
-  margin-top: 8px;
-  margin-bottom: 8px;
+/* Vertical breathing room between sibling subtrees is produced by the layout
+   engine (V_GAP + subtree heights), which positions every me-parent absolutely.
+   A CSS margin here must NOT be used: :last-child only ever matches a leaf's
+   me-parent, so the margin pushed leaf topics 8px down while the engine kept
+   drawing their connectors at the computed centre - every deepest node ended up
+   with its parent line visibly too high. */
+
+/* --------------------------------------------------------------------------
+   Per-level node sizing
+   Every topic carries data-level (0 = root), applied by the layout engine after
+   each render. Font size, padding and corner radius all step down with depth,
+   so one rule defines each level and a child never renders larger than its
+   parent. (A child with much longer text is still wider - that is inherent to
+   mind maps - but it is never *bigger* in type or box weight.)
+   -------------------------------------------------------------------------- */
+.xmind-mind-wrapper .map-container [data-level="0"],
+body .xmind-embed-container .map-container [data-level="0"] {
+  font-size: 25px;
+  padding: 10px 32px;
+  border-radius: 30px;
 }
 
-/* Level 3 node topic: pill style */
-.xmind-mind-wrapper .map-container :is(.lhs, .rhs) > * > * > * > * > [data-nodeid],
-body .xmind-embed-container .map-container :is(.lhs, .rhs) > * > * > * > * > [data-nodeid] {
+.xmind-mind-wrapper .map-container [data-level="1"],
+body .xmind-embed-container .map-container [data-level="1"] {
+  font-size: 16px;
+  padding: 8px 20px;
+  border-radius: 18px;
+}
+
+.xmind-mind-wrapper .map-container [data-level="2"],
+body .xmind-embed-container .map-container [data-level="2"] {
+  font-size: 14px;
+  padding: 5px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   background-color: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 6px;
-  padding: 4px 12px;
   color: var(--text-normal);
-  white-space: nowrap;
 }
 
-/* Level 4+ node topic: lighter pill */
-.xmind-mind-wrapper .map-container :is(.lhs, .rhs) > * > * > * > * * > [data-nodeid],
-body .xmind-embed-container .map-container :is(.lhs, .rhs) > * > * > * > * * > [data-nodeid] {
-  background-color: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
+.xmind-mind-wrapper .map-container [data-level="3"],
+body .xmind-embed-container .map-container [data-level="3"] {
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text-normal);
+}
+
+.xmind-mind-wrapper .map-container [data-level="4"],
+body .xmind-embed-container .map-container [data-level="4"] {
+  font-size: 12px;
   padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.03);
   color: var(--text-muted);
+}
+
+/* mind-elixir renders the topic text as an inline-block, which adds a phantom
+   extra line (the box grows by one line height with no visible content) on the
+   deepest node, where the content box ends up exactly as wide as the text.
+   Plain inline text measures correctly and still wraps through the topic's
+   pre-wrap. */
+.xmind-mind-wrapper .map-container [data-nodeid] > .text,
+body .xmind-embed-container .map-container [data-nodeid] > .text {
+  display: inline;
 }
 
 /* Node cursor: pointer on hover, text cursor when editing */
@@ -338,15 +411,21 @@ body .xmind-mind-wrapper .map-container .main-node-container > *:not(.lhs):not(.
   pointer-events: none;
 }
 
-/* Theme light overrides */
-.theme-light .xmind-mind-wrapper .map-container :is(.lhs, .rhs) > * > * > * > * > [data-nodeid],
-.theme-light .xmind-embed-container .map-container :is(.lhs, .rhs) > * > * > * > * > [data-nodeid] {
-  background-color: rgba(0, 0, 0, 0.04);
-  border-color: rgba(0, 0, 0, 0.12);
+/* Theme light overrides for the deeper levels */
+.theme-light .xmind-mind-wrapper .map-container [data-level="2"],
+.theme-light .xmind-embed-container .map-container [data-level="2"] {
+  background-color: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.14);
 }
 
-.theme-light .xmind-mind-wrapper .map-container :is(.lhs, .rhs) > * > * > * > * * > [data-nodeid],
-.theme-light .xmind-embed-container .map-container :is(.lhs, .rhs) > * > * > * > * * > [data-nodeid] {
+.theme-light .xmind-mind-wrapper .map-container [data-level="3"],
+.theme-light .xmind-embed-container .map-container [data-level="3"] {
+  background-color: rgba(0, 0, 0, 0.035);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.theme-light .xmind-mind-wrapper .map-container [data-level="4"],
+.theme-light .xmind-embed-container .map-container [data-level="4"] {
   background-color: rgba(0, 0, 0, 0.02);
   border-color: rgba(0, 0, 0, 0.07);
 }
@@ -508,10 +587,50 @@ body .xmind-embed-container .map-container {
 }
 
 /* --------------------------------------------------------------------------
-   Fix: Hide original text span when editing node
-   When a node is in edit mode, an #input-box element appears as a sibling
-   to the span.text. To prevent "new node" text from showing alongside the
-   input, we hide the span.text whenever #input-box is present in the parent.
-   This CSS-only solution avoids JavaScript interference with mind-elixir.
+   Fix: node editing appearance
+   While a node is edited, mind-elixir overlays an absolutely positioned
+   #input-box on the topic and leaves the topic at its pre-edit size. That
+   causes two problems:
+     1. the original span.text stays visible behind the input (text over text);
+     2. as soon as the typed text is wider than the node, the input box escapes
+        the node box and overlaps its neighbours.
+   Hiding the original text and taking it out of the layout lets the topic be
+   sized by the input box, so the node grows and wraps exactly like it will
+   after the edit.
+   `:has(> #input-box)` is used instead of a custom-element type selector so the
+   rule stays valid for the stylesheet linter, and no JavaScript is involved, so
+   it keeps working across mind-elixir re-renders.
    -------------------------------------------------------------------------- */
+.xmind-mind-wrapper .map-container :has(> #input-box) > .text,
+body .xmind-embed-container .map-container :has(> #input-box) > .text {
+  display: none !important;
+}
+
+/* While editing, the topic and the in-flow input box would each be sized by the
+   other (both are shrink-to-fit), and Chrome resolves that cycle by collapsing
+   the pair to a single character - the text then stacks vertically. Giving the
+   topic an intrinsic width breaks the cycle: the input box hugs the text and
+   pre-wrap still wraps very long text at the topic's max-width. */
+.xmind-mind-wrapper .map-container :has(> #input-box),
+body .xmind-embed-container .map-container :has(> #input-box) {
+  width: max-content !important;
+}
+
+/* Let the input box take part in the topic's own flow instead of floating above
+   it, and size exactly like the span.text it replaces (inline-block +
+   width:auto). mind-elixir also sets an inline `min-width: <topic width - 8>`
+   which only made sense for the floating overlay - in flow it is wider than the
+   text and would widen the node the moment editing starts, so it is
+   neutralised. The padding/margin/background it copied from the topic are
+   dropped for the same reason: the topic still provides them. */
+.xmind-mind-wrapper .map-container [data-nodeid] > #input-box,
+body .xmind-embed-container .map-container [data-nodeid] > #input-box {
+  position: static !important;
+  display: inline-block !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background-color: transparent !important;
+}
 

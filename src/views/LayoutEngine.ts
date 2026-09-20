@@ -305,9 +305,33 @@ export function drawConnectors(
   }
 }
 
+/**
+ * Tag every topic with its depth (`data-level`, root = 0).
+ *
+ * The stylesheet sizes each level from that attribute, which is deterministic -
+ * unlike the structural `> *` selector chains it replaced, where a deeper node
+ * could pick up the wrong rule. mind-elixir rebuilds the whole tree on refresh
+ * and calls linkDiv afterwards, so this is the place to (re)apply it.
+ */
+export function tagTopicLevels(nodesEl: HTMLElement): void {
+  nodesEl.querySelectorAll<HTMLElement>("[data-nodeid]").forEach((tpc) => {
+    // mind-elixir nests one me-wrapper per level (me-children lives inside
+    // me-parent), so the wrapper count above a topic is its depth; the root
+    // topic sits directly in me-root and has none.
+    let level = 0;
+    for (let el = tpc.parentElement; el && el !== nodesEl; el = el.parentElement) {
+      if (el.tagName === "ME-WRAPPER") level++;
+    }
+    // level 4 and deeper share the smallest style
+    tpc.dataset.level = String(Math.min(level, 4));
+  });
+}
+
 export function customLinkDiv(this: MindElixirInstance & { nodeData: NodeObj; _rootWidthCache?: number }): void {
   const nodesEl: HTMLElement | null = this.nodes;
   if (!nodesEl || !nodesEl.instanceOf(HTMLElement)) return;
+
+  tagTopicLevels(nodesEl);
 
   const oldCustomSvg = nodesEl.querySelector("svg[data-xmind-custom]");
   if (oldCustomSvg) oldCustomSvg.remove();

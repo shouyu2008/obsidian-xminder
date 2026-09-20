@@ -1,6 +1,6 @@
 {
   "name": "obsidian-xminder",
-  "version": "1.11.1",
+  "version": "1.11.2",
   "description": "supports functions such as creating, viewing, editing XMind files, and embedding them into Markdown.",
   "main": "main.js",
   "author": {

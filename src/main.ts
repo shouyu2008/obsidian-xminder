@@ -16,21 +16,20 @@ import { serializeXMind } from "./xmind/serializer";
 import { parseXMind } from "./xmind/parser";
 import { i18n } from "./i18n";
 
-// Register a custom icon for XMind files (SVG brain/mindmap icon)
+// Register a custom icon for XMind files (SVG mindmap icon).
+// Drawn on a 100x100 grid so the stroke and node sizes can be tuned: at the
+// 18px ribbon size a 4px stroke rendered as a hairline, so this uses an 8px
+// stroke and larger nodes to match the weight of Obsidian's own icons.
 const XMIND_ICON = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="50" cy="50" r="10" fill="currentColor"/>
-  <circle cx="20" cy="30" r="7" fill="currentColor"/>
-  <circle cx="80" cy="30" r="7" fill="currentColor"/>
-  <circle cx="20" cy="70" r="7" fill="currentColor"/>
-  <circle cx="80" cy="70" r="7" fill="currentColor"/>
-  <circle cx="50" cy="15" r="7" fill="currentColor"/>
-  <circle cx="50" cy="85" r="7" fill="currentColor"/>
-  <line x1="50" y1="50" x2="20" y2="30" stroke="currentColor" stroke-width="4"/>
-  <line x1="50" y1="50" x2="80" y2="30" stroke="currentColor" stroke-width="4"/>
-  <line x1="50" y1="50" x2="20" y2="70" stroke="currentColor" stroke-width="4"/>
-  <line x1="50" y1="50" x2="80" y2="70" stroke="currentColor" stroke-width="4"/>
-  <line x1="50" y1="50" x2="50" y2="15" stroke="currentColor" stroke-width="4"/>
-  <line x1="50" y1="50" x2="50" y2="85" stroke="currentColor" stroke-width="4"/>
+  <circle cx="46" cy="50" r="13" fill="currentColor"/>
+  <circle cx="86" cy="20" r="10" fill="currentColor"/>
+  <circle cx="88" cy="50" r="10" fill="currentColor"/>
+  <circle cx="86" cy="80" r="10" fill="currentColor"/>
+  <circle cx="12" cy="50" r="9" fill="currentColor"/>
+  <line x1="46" y1="50" x2="86" y2="20" stroke="currentColor" stroke-width="8"/>
+  <line x1="46" y1="50" x2="88" y2="50" stroke="currentColor" stroke-width="8"/>
+  <line x1="46" y1="50" x2="86" y2="80" stroke="currentColor" stroke-width="8"/>
+  <line x1="46" y1="50" x2="12" y2="50" stroke="currentColor" stroke-width="8"/>
 </svg>`;
 
 export default class XMindPlugin extends Plugin {
@@ -51,6 +50,11 @@ export default class XMindPlugin extends Plugin {
 
     registerEmbedProcessor(this);
     this.registerEditorExtension(xmindLivePreviewExtension(this));
+
+    // Left ribbon entry so a new map is one click away
+    this.addRibbonIcon("xmind-icon", i18n.t().ribbon.newMindMap, () => {
+      void this.createNewXMindFile();
+    });
 
     this.addCommand({
       id: "create-new-xmind",
@@ -236,19 +240,23 @@ export default class XMindPlugin extends Plugin {
     }
     const path = fullPath;
 
+    // A two-level starter map: the central topic is the file name and the two
+    // children describe the shortcuts that are hardest to discover on your own.
+    // They double as a sample of what a branch looks like - delete them and
+    // start typing.
     const emptyData = {
       sheets: [{
         rootTopic: {
           id: Math.random().toString(36).slice(2, 10),
-          title: t.defaults.centralTopic,
+          title: name,
           children: [
             {
               id: Math.random().toString(36).slice(2, 10),
-              title: t.defaults.mainTopic1,
+              title: t.defaults.sampleEditNode,
             },
             {
               id: Math.random().toString(36).slice(2, 10),
-              title: t.defaults.mainTopic2,
+              title: t.defaults.sampleAddNode,
             },
           ],
         },
@@ -258,22 +266,11 @@ export default class XMindPlugin extends Plugin {
 
     try {
       const buffer = await serializeXMind(emptyData);
-      await this.app.vault.adapter.writeBinary(path, buffer);
-
-      const newFile = this.app.vault.getAbstractFileByPath(path);
-      if (newFile instanceof TFile) {
-        await this.openXMindFile(newFile);
-      } else {
-        const setTimeoutFn = ((typeof window !== 'undefined' && window.setTimeout)
-          ? window.setTimeout.bind(window)
-          : (() => 0)) as ((fn: () => void, ms: number) => number);
-        setTimeoutFn(() => {
-          const f = this.app.vault.getAbstractFileByPath(path);
-          if (f instanceof TFile) {
-            void this.openXMindFile(f);
-          }
-        }, 200);
-      }
+      // Create through the Vault API, not vault.adapter: adapter writes bypass
+      // Obsidian's file index, so the new file would be missing from the file
+      // explorer (and therefore not renameable) until the file watcher caught up.
+      const newFile = await this.app.vault.createBinary(path, buffer);
+      await this.openXMindFile(newFile);
 
       new Notice(t.notices.created.replace("{name}", name));
     } catch (err) {

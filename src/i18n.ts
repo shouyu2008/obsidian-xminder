@@ -16,13 +16,13 @@ interface I18nStrings {
     createNewXMind: string;
     exportAsCanvas: string;
   };
+  ribbon: {
+    newMindMap: string;
+  };
   defaults: {
     newMindMap: string;
-    centralTopic: string;
-    mainTopic1: string;
-    mainTopic2: string;
-    mainTopic3: string;
-    mainTopic4: string;
+    sampleEditNode: string;
+    sampleAddNode: string;
     canvas: string;
     mindMap: string;
   };
@@ -38,6 +38,8 @@ interface I18nStrings {
     loadFailed: string;
     exportedToCanvas: string;
     error: string;
+    nameTaken: string;
+    renameFailed: string;
   };
   settings: {
     title: string;
@@ -77,6 +79,7 @@ interface I18nStrings {
     switchToDrag: string;
     editNode: string;
     doubleClick: string;
+    renameFile: string;
   };
   embed: {
     loadingXMind: string;
@@ -105,13 +108,13 @@ const zhStrings: I18nStrings = {
     createNewXMind: "新建 XMind 脑图",
     exportAsCanvas: "导出为 Obsidian Canvas",
   },
+  ribbon: {
+    newMindMap: "新建思维导图",
+  },
   defaults: {
     newMindMap: "新建思维导图",
-    centralTopic: "中心主题",
-    mainTopic1: "主主题 1",
-    mainTopic2: "主主题 2",
-    mainTopic3: "主主题 3",
-    mainTopic4: "主主题 4",
+    sampleEditNode: "双击节点编辑文字",
+    sampleAddNode: "Tab 加子节点 / Enter 加同级节点",
     canvas: "画布",
     mindMap: "思维导图",
   },
@@ -127,6 +130,8 @@ const zhStrings: I18nStrings = {
     loadFailed: "XMinder：加载失败：{error}",
     exportedToCanvas: "XMinder：已导出为 {path}",
     error: "XMinder 错误：{error}",
+    nameTaken: 'XMinder：已存在名为"{name}"的文件。',
+    renameFailed: "XMinder：重命名失败：{error}",
   },
   settings: {
     title: "XMinder 设置",
@@ -166,6 +171,7 @@ const zhStrings: I18nStrings = {
     switchToDrag: "切换为拖动画布",
     editNode: "编辑节点",
     doubleClick: "双击",
+    renameFile: "重命名文件",
   },
   embed: {
     loadingXMind: "正在加载 XMind...",
@@ -194,13 +200,13 @@ const enStrings: I18nStrings = {
     createNewXMind: "Create New XMind Mindmap",
     exportAsCanvas: "Export as Obsidian Canvas",
   },
+  ribbon: {
+    newMindMap: "New mind map",
+  },
   defaults: {
     newMindMap: "New Mind Map",
-    centralTopic: "Central Topic",
-    mainTopic1: "Main Topic 1",
-    mainTopic2: "Main Topic 2",
-    mainTopic3: "Main Topic 3",
-    mainTopic4: "Main Topic 4",
+    sampleEditNode: "Double-click a node to edit it",
+    sampleAddNode: "Tab adds a child node, Enter adds a sibling",
     canvas: "Canvas",
     mindMap: "Mind Map",
   },
@@ -216,6 +222,8 @@ const enStrings: I18nStrings = {
     loadFailed: "XMinder: Failed to load: {error}",
     exportedToCanvas: "XMinder: Exported to {path}",
     error: "XMinder Error: {error}",
+    nameTaken: 'XMinder: A file named "{name}" already exists.',
+    renameFailed: "XMinder: Failed to rename: {error}",
   },
   settings: {
     title: "XMinder Settings",
@@ -255,6 +263,7 @@ const enStrings: I18nStrings = {
     switchToDrag: "Switch to Drag Canvas",
     editNode: "Edit Node",
     doubleClick: "Double Click",
+    renameFile: "Rename file",
   },
   embed: {
     loadingXMind: "Loading XMind...",

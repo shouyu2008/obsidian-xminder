@@ -1,280 +1,244 @@
 # XMinder
 
-> An [Obsidian](https://obsidian.md) plugin for reading, writing, and embedding [XMind](https://www.xmind.net) mind maps directly inside your vault.
+[![Release](https://img.shields.io/github/v/release/shouyu2008/obsidian-xminder?sort=semver&label=release&color=7c3aed)](https://github.com/shouyu2008/obsidian-xminder/releases)
+[![License](https://img.shields.io/github/license/shouyu2008/obsidian-xminder)](LICENSE)
+[![Obsidian](https://img.shields.io/badge/Obsidian-1.13.0%2B-7c3aed)](https://obsidian.md)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/shouyu2008/obsidian-xminder/pulls)
+
+**Edit `.xmind` mind maps directly inside Obsidian — and embed them in your notes.**
 
 **[English](README.md) · [中文](README.zh.md)**
 
----
+![XMinder demo: open a .xmind file, edit nodes, then embed the map in a note](assets/demo.gif)
 
-## Introduction
-
-XMinder brings full mind map support to Obsidian. Create or open `.xmind` files as interactive, editable mind maps without leaving your note-taking workflow. All changes are auto-saved back to the original `.xmind` format, keeping your files compatible with the XMind desktop application.
+<!-- TODO(assets): replace assets/demo.gif with a 3-5s screen recording (960x540, <2MB). See assets/README.md. -->
 
 ---
 
-## Key Features
+## Why XMinder
+
+- **Real `.xmind` round-trip** — maps are read from and written back to the standard
+  `.xmind` format, so the same file still opens in the XMind desktop app. No
+  side-car files, no lock-in.
+- **Mind maps live in your vault** — they are ordinary vault files: link them with
+  `[[map.xmind]]`, embed them with `![[map.xmind]]`, sync and back them up like any
+  other note.
+- **Embeds in Reading view *and* Live Preview** — the inline preview stays
+  interactive, with a configurable height.
+- **Nothing leaves your machine** — no account, no cloud, no telemetry.
+- **Desktop and mobile, light and dark, English and 中文** — follows your Obsidian
+  theme and language.
+
+---
+
+## Installation
+
+### From the community plugins list
+
+1. Open **Settings → Community plugins → Browse**.
+2. Search for **XMinder**.
+3. Choose **Install**, then **Enable**.
+
+### Via BRAT (tracks the latest build)
+
+1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin.
+2. *BRAT → Add beta plugin* → `shouyu2008/obsidian-xminder`.
+
+### Manually
+
+Download `main.js`, `manifest.json` and `styles.css` from the
+[latest release](https://github.com/shouyu2008/obsidian-xminder/releases) into
+`<vault>/.obsidian/plugins/xminder/`, then enable **XMinder** in
+*Settings → Community plugins*.
+
+> **Requires Obsidian 1.13.0 or later.**
+
+---
+
+## Quick start
+
+### 1. Create or open a mind map
+
+| How | What happens |
+|-----|--------------|
+| Click a `.xmind` file in the file explorer | Opens in the XMinder editor |
+| Right-click a folder → **Create new XMind mindmap** | Creates a blank map in that folder |
+| Command palette → **XMinder: Create new XMind file** | Creates a blank map at the vault root |
+| Right-click a `.xmind` file → **Open with XMind App** | Hands the file to the XMind desktop app |
+
+Edits are auto-saved back to the `.xmind` file after a short debounce (default
+500 ms); `Ctrl/Cmd + S` saves immediately.
+
+![The XMinder editor](assets/screenshot-editor.png)
+
+<!-- TODO(assets): replace assets/screenshot-editor.png (960x540). See assets/README.md. -->
+
+### 2. Embed a map in a note
+
+```markdown
+![[my-diagram.xmind]]   # inline interactive preview (Reading view + Live Preview)
+[[my-diagram.xmind]]    # a link that opens the full editor
+```
+
+The preview height is configurable in *Settings → XMinder*.
+
+![An embedded mind map preview inside a note](assets/screenshot-embed.png)
+
+<!-- TODO(assets): replace assets/screenshot-embed.png (960x540). See assets/README.md. -->
+
+### 3. Export
+
+- **Mermaid** — copies a `mindmap` block to the clipboard, ready to paste into a
+  note where Mermaid renders it.
+- **Obsidian Canvas** — writes a `.canvas` file next to the source `.xmind`.
+
+![Exporting a map to Mermaid and Canvas](assets/screenshot-export.png)
+
+<!-- TODO(assets): replace assets/screenshot-export.png (960x540). See assets/README.md. -->
+
+---
+
+## Features
 
 | Feature | Description |
 |---------|-------------|
-| **File Explorer integration** | `.xmind` files appear in Obsidian's file tree — click to open |
-| **Interactive editor** | Add, edit, delete, and drag-and-drop nodes with full undo/redo support |
-| **Multi-sheet support** | Switch between multiple canvases within a single `.xmind` file |
-| **Canvas panning** | Toggle drag mode from the left toolbar to pan with left-click |
-| **Auto-save** | Changes are written back to the `.xmind` file after a configurable debounce (default 500ms) |
-| **Manual save** | `Ctrl/Cmd + S` saves immediately |
-| **Markdown embed** | Use `![[diagram.xmind]]` to render a read-only interactive preview inline (Reading & Live Preview modes) |
-| **Markdown link** | Use `[[diagram.xmind]]` to create a clickable link that opens the XMind view |
-| **Export to Mermaid** | Export mind map as Mermaid format to clipboard (paste directly into notes for rendering) |
-| **Open with XMind app** | Right-click menu option to open `.xmind` files with external XMind application |
-| **Theme following** | Automatically switches between light and dark themes with Obsidian |
-| **Responsive layout** | Auto re-fits the view when splitting or resizing panes |
-| **Internationalization** | Full support for English and Chinese (auto-detected from Obsidian settings) |
-| **Format compatibility** | Supports both `content.json` (XMind 8+ / ZEN) and legacy `content.xml` formats |
-| **Cross-platform** | Works on macOS, Windows, Linux, and Obsidian Mobile |
+| **File explorer integration** | `.xmind` files appear in Obsidian's file tree — click to open |
+| **Rename in place** | Click the file name in the view header to rename the file (the folder path is hidden while editing) |
+| **Interactive editor** | Add, edit, delete and drag-and-drop nodes, with undo/redo |
+| **Multi-sheet support** | Switch between the canvases inside a single `.xmind` file |
+| **Canvas panning** | Toggle drag mode from the left toolbar to pan with the left mouse button |
+| **Auto-save** | Written back to the `.xmind` file after a configurable debounce (default 500 ms) |
+| **Manual save** | `Ctrl/Cmd + S` |
+| **Markdown embed** | `![[diagram.xmind]]` renders a read-only interactive preview (Reading & Live Preview) |
+| **Markdown link** | `[[diagram.xmind]]` creates a clickable link that opens the editor |
+| **Export to Mermaid** | Copies the map as a Mermaid `mindmap` block |
+| **Export to Canvas** | Converts the map into an Obsidian `.canvas` file |
+| **Open with XMind app** | Optional context-menu entry that hands the file to the desktop app |
+| **Theme following** | Switches between light and dark with Obsidian |
+| **Responsive layout** | Re-fits the view when panes are split or resized |
+| **Internationalization** | English and Chinese, detected from your Obsidian language |
+| **Format support** | `content.json` (XMind 8+ / ZEN) and legacy `content.xml` |
+| **Cross-platform** | macOS, Windows, Linux and Obsidian Mobile |
 
----
-
-## Create & Open
-
-### Opening an XMind File
-
-| Method | How |
-|--------|-----|
-| Click | Click any `.xmind` file in the file explorer |
-| Context menu | Right-click a `.xmind` file → *Open with XMind App* (opens in external app) |
-| Context menu | Right-click a folder → *Create New XMind Mindmap* |
-| Command | Run `XMinder: Create new XMind file` |
-
-### Embedding in a Markdown Note
-
-```markdown
-# Inline read-only preview (click to open full editor)
-![[my-diagram.xmind]]
-
-# Clickable link that opens the XMind view
-[[my-diagram.xmind]]
-```
-
-### Exporting to Mermaid Mindmap
-
-The exported Mermaid format can be pasted directly into notes where the Mermaid plugin renders it as a visual mind map:
-
-```markdown
-mindmap
-  root(("Central Topic"))
-    Main Topic 1
-      Subtopic 1
-      Subtopic 2
-    Main Topic 2
-      Subtopic 3
-```
-
----
-
-## Features & Shortcuts
-
-### Toolbar
-
-**Left toolbar** (top-left corner):
-
-| Button | Description |
-|--------|-------------|
-| Hand / Pointer | Toggle canvas drag mode |
-| Crosshair | Center and focus on root node |
-| Question mark | Show keyboard shortcuts |
-
-**Right-bottom toolbar**:
-
-| Button | Description |
-|--------|-------------|
-| Zoom out | Decrease zoom level |
-| Zoom in | Increase zoom level |
-| Reset | Fit diagram to view and center |
-| Fullscreen | Toggle fullscreen mode |
-
-### Keyboard Shortcuts
+### Keyboard shortcuts
 
 | Shortcut | Action |
 |----------|--------|
 | `Tab` | Add child node |
 | `Enter` | Add sibling node |
-| `Ctrl/Cmd + C` | Copy |
-| `Ctrl/Cmd + V` | Paste |
+| `Ctrl/Cmd + C` / `Ctrl/Cmd + V` | Copy / paste |
 | `Ctrl/Cmd + Z` | Undo |
 | `Ctrl/Cmd + S` | Save immediately |
 
-### Command Palette
+### Toolbar
+
+| Toolbar | Button | Action |
+|---------|--------|--------|
+| Left (top-left) | Hand / Pointer | Toggle canvas drag mode |
+| Left (top-left) | Crosshair | Focus the root node and center it |
+| Left (top-left) | Question mark | Keyboard shortcuts help |
+| Bottom-right | Zoom out / Zoom in | Change the zoom level |
+| Bottom-right | Reset | Fit the diagram to the view |
+| Bottom-right | Fullscreen | Toggle fullscreen |
+
+### Commands
 
 | Command | Description |
 |---------|-------------|
-| `XMinder: Create New XMind File` | Creates a new blank `.xmind` file and opens it |
-| `XMinder: Export XMind as Mermaid Mindmap` | Exports as Mermaid mindmap to clipboard |
-| `XMinder: Fit XMind View` | Resets zoom and centers the diagram |
-| `XMinder: Save XMind File` | Saves immediately |
+| `XMinder: Create New XMind File` | Create a blank `.xmind` file and open it |
+| `XMinder: Export XMind as Mermaid Mindmap` | Copy the map as Mermaid text |
+| `XMinder: Fit XMind View` | Reset zoom and center the diagram |
+| `XMinder: Save XMind File` | Save immediately |
 
----
+### Settings
 
-## Settings
-
-Open *Settings → Community Plugins → XMinder*:
+*Settings → Community plugins → XMinder*
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| Auto-save Delay | `500` ms | Time to wait after the last edit before auto-saving. Set to `0` to disable. |
-| Embed Preview Height | `320` px | Height of embedded mind map previews when using `![[file.xmind]]`. |
-| Show "Open with XMind App" menu | On | Show "Open with XMind App" in file context menu. |
-| Enable Clipboard Export | On | Enable copying mind map as Mermaid format to clipboard. Disable to remove clipboard access. |
+| Auto-save Delay | `500` ms | Time to wait after the last edit before saving. Set to `0` to disable auto-save. |
+| Embed Preview Height | `320` px | Height of `![[file.xmind]]` previews. |
+| Show "Open with XMind App" menu | On | Show the entry in the file context menu. |
+| Enable Clipboard Export | On | Allow copying the map as Mermaid. Turn off to remove clipboard access. |
 
 ---
 
-## Project Info
+## Compatibility
 
-### Project Structure
+XMinder reads and writes `.xmind` archives (ZIP + `content.json`) and can also read
+legacy `content.xml`, which is upgraded to `content.json` on first save.
 
-```
-obsidian-xminder/
-├── src/
-│   ├── main.ts                        # Plugin entry point & lifecycle
-│   ├── settings.ts                    # Settings definition and UI tab
-│   ├── i18n.ts                        # Internationalization (en/zh)
-│   ├── xmind/
-│   │   ├── types.ts                   # Internal type definitions
-│   │   ├── parser.ts                  # .xmind → XMindData (ZIP + JSON/XML)
-│   │   ├── serializer.ts              # XMindData → .xmind (ZIP)
-│   │   └── canvas.ts                  # Export to Obsidian Canvas format
-│   ├── views/
-│   │   ├── XMindView.ts               # FileView with mind-elixir renderer
-│   │   └── LayoutEngine.ts            # Custom layout engine for node positioning
-│   └── markdown/
-│       ├── EmbedProcessor.ts          # ![[]] / [[]] post-processor (Reading mode)
-│       └── LivePreviewProcessor.ts    # CodeMirror extension (Live Preview mode)
-├── .github/
-│   └── workflows/
-│       └── release.yml                # CI/CD workflow with artifact attestation
-├── styles.css                         # Source stylesheet
-├── manifest.json                      # Obsidian plugin manifest
-├── package.json
-├── tsconfig.json
-└── esbuild.config.mjs                 # Build configuration with dependency bundling
-```
+When you edit and save a map in XMinder, the file is rebuilt from the fields
+XMinder understands:
 
-### Environment Requirements
+| Round-tripped | Not carried over |
+|---------------|------------------|
+| Topic titles and hierarchy | Relationships, boundaries and summaries |
+| Notes (plain text) | Attachments and images |
+| Labels, markers, hyperlinks | Custom themes and non-default structures |
+| Folded branches | Thumbnails and other XMind-only data |
+| Basic style: background/text color, font size, weight, style, border color | |
 
-| Tool | Minimum Version |
-|------|----------------|
-| Node.js | 16.x |
-| npm | 7.x |
+**Keep a copy of the original** if you rely on anything in the right-hand column,
+and do that editing in the XMind desktop app. Improving this round-trip fidelity
+is tracked in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#ideas--known-gaps).
 
-### Install Dependencies
-
-```bash
-npm install
-```
-
-### Development Build (watch mode)
-
-```bash
-npm run dev
-```
-
-To test with Obsidian, symlink the plugin folder into your vault:
-
-```bash
-ln -s /path/to/obsidian-xminder \
-  "/path/to/your/vault/.obsidian/plugins/obsidian-xminder"
-```
-
-Then enable the plugin in *Settings → Community Plugins* and reload Obsidian after each change (`Cmd+R` / `Ctrl+R`).
-
-### Production Build
-
-```bash
-npm run build
-```
-
-Output in `dist/`:
-
-```
-dist/
-├── main.js        # Bundled plugin (all dependencies inlined)
-├── manifest.json
-└── styles.css
-```
-
-Clean build (removes `dist/` first):
-
-```bash
-npm run build:clean
-```
-
-### Manual Deployment
-
-1. **Build the plugin**:
-
-   ```bash
-   npm install && npm run build
-   ```
-
-2. **Copy to your vault**:
-
-   ```bash
-   mkdir -p "<your-vault>/.obsidian/plugins/obsidian-xminder"
-   cp dist/{main.js,manifest.json,styles.css} \
-     "<your-vault>/.obsidian/plugins/obsidian-xminder/"
-   ```
-
-3. **Enable the plugin** in *Settings → Community Plugins*
-
-### GitHub Actions CI/CD
-
-The repository includes a [release workflow](.github/workflows/release.yml) that:
-
-- Triggers on any git tag push
-- Builds the plugin with `npm run build`
-- Generates GitHub artifact attestations for build provenance
-- Creates a GitHub Release with `main.js`, `styles.css`, and `manifest.json`
-
-To publish a release:
-
-```bash
-git tag -a v1.0.8 -m "Release v1.0.8"
-git push origin v1.0.8
-```
-
-### Key Dependencies
-
-| Package | Purpose |
-|---------|---------|
-| [mind-elixir](https://github.com/SSShooter/mind-elixir-core) | Interactive mind map renderer |
-| [jszip](https://stuk.github.io/jszip/) | Read/write `.xmind` ZIP archives |
-| [obsidian](https://github.com/obsidianmd/obsidian-api) | Obsidian plugin API |
-| [esbuild](https://esbuild.github.io/) | Bundler |
-| [typescript](https://www.typescriptlang.org/) | Type checking |
-
-### Platform Support
+### Platform support
 
 | Platform | Status |
 |----------|--------|
-| macOS | ✅ Fully supported |
-| Windows | ✅ Fully supported |
-| Linux | ✅ Fully supported |
+| macOS / Windows / Linux | ✅ Fully supported |
 | Obsidian Mobile (iOS / Android) | ✅ Supported |
 
 ---
 
-## XMind File Format
+## FAQ
 
-`.xmind` files are ZIP archives. This plugin reads and writes:
+**Do I need the XMind desktop app?**
+No. XMinder renders and edits maps on its own; the *Open with XMind App* entry is
+optional and only useful if you also have XMind installed.
 
-| Entry | Format | Version |
-|-------|--------|---------|
-| `content.json` | JSON array of sheets | XMind 8+ / ZEN (preferred) |
-| `content.xml` | XML document | Legacy (read-only) |
-| `metadata.json` | JSON | Written on save |
+**Will my files still open in XMind?**
+Yes — XMinder writes the standard `.xmind` format. Note the fidelity table above:
+XMinder-only editing does not preserve some XMind-specific features.
 
-Files in `content.xml` format are upgraded to `content.json` on first save.
+**Where are my maps stored?**
+Exactly where you put them, inside your vault. They are plain files, so your
+normal sync and backup setup applies.
+
+**Is anything uploaded?**
+No. There is no account, no network call and no telemetry.
+
+**Does it work on mobile?**
+Yes, on both iOS and Android.
+
+**Can I use it together with other mind map plugins?**
+Yes. XMinder only claims the `.xmind` extension and its own view type.
 
 ---
+
+## Troubleshooting
+
+- **An embed stays on "Loading XMind…"** — the file may be corrupt or use a format
+  XMinder cannot read. Open it once in the XMinder editor to see the error notice.
+- **Clicking a `.xmind` file opens nothing** — make sure the plugin is enabled in
+  *Settings → Community plugins* for that vault.
+- **The diagram looks different from XMind** — XMinder uses its own renderer, so
+  themes, marker icons and custom structures can render differently.
+- **An edit didn't reach the file** — check the Auto-save Delay setting (`0`
+  disables auto-save) and press `Ctrl/Cmd + S`.
+
+Still stuck? Open an
+[issue](https://github.com/shouyu2008/obsidian-xminder/issues) with your Obsidian
+version and, if possible, a sample `.xmind` file.
+
+---
+
+## Development
+
+Build instructions, architecture notes, the XMind format details and the release
+process live in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Assets used by this
+README are documented in [assets/README.md](assets/README.md).
 
 ## License
 
