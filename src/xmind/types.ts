@@ -23,6 +23,17 @@ export interface XMindNode {
     fontStyle?: "italic" | "normal";
     border?: string;
   };
+  /**
+   * The original content.json topic this node was parsed from.
+   *
+   * XMinder only models a small part of the XMind topic format, so the raw
+   * object is kept and used as the base when writing the file back: notes,
+   * labels, markers, summaries, boundaries, relationships, attachments, images,
+   * extensions and anything else XMind stores survive untouched. Only the
+   * fields the editor can actually change (title, children, folded state) are
+   * overwritten on save.
+   */
+  raw?: XMindContentJsonTopic;
 }
 
 /**
@@ -35,6 +46,8 @@ export interface XMindData {
   title?: string;
   /** Theme name from original file */
   theme?: string;
+  /** Original content.json sheet, kept for the same reason as XMindNode.raw */
+  rawSheet?: XMindContentJsonSheet;
 }
 
 /**
@@ -42,24 +55,33 @@ export interface XMindData {
  */
 export interface XMindMultiSheetData {
   sheets: XMindData[];
+  /**
+   * Which entry the sheets were parsed from. Files parsed from the legacy
+   * content.xml are upgraded to content.json on save, in which case the stale
+   * content.xml entry is dropped from the archive.
+   */
+  sourceFormat?: "json" | "xml";
 }
 
 /**
  * Raw content.json structure from XMind 8+
  */
 export interface XMindContentJsonSheet {
-  id: string;
+  id?: string;
+  class?: string;
   title?: string;
   rootTopic: XMindContentJsonTopic;
   theme?: Record<string, unknown>;
+  [key: string]: unknown;
 }
 
 export interface XMindContentJsonTopic {
-  id: string;
+  id?: string;
+  class?: string;
   title?: string;
   children?: {
     attached?: XMindContentJsonTopic[];
-    [key: string]: XMindContentJsonTopic[] | undefined;
+    [key: string]: unknown;
   };
   notes?: {
     plain?: { content?: string };
@@ -72,6 +94,7 @@ export interface XMindContentJsonTopic {
   style?: {
     properties?: Record<string, string>;
   };
+  [key: string]: unknown;
 }
 
 /**

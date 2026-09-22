@@ -101,37 +101,52 @@ A few non-obvious things that are easy to break:
 ## XMind file format
 
 `.xmind` is a ZIP archive. XMinder reads `content.json` (XMind 8+ / ZEN) and falls
-back to legacy `content.xml`, which is upgraded to `content.json` on first save.
-Writes always produce `content.json` plus a minimal `metadata.json`.
+back to legacy `content.xml`, which is upgraded to `content.json` on first save
+(the stale `content.xml` entry is dropped so the archive stays unambiguous).
 
-Round-tripped fields (see `xmind/parser.ts` and `xmind/serializer.ts`):
+### Round-trip strategy: raw JSON is the base
 
-| Field | Notes |
-|-------|-------|
-| `title`, `children.attached` | Topic text and hierarchy |
-| `notes.plain` / `notes.realHTML` | Read as plain text |
-| `labels`, `markers`, `href` | Preserved |
-| `branch` | Only `folded` |
-| `style.properties` | `background-color`, `color`, `font-size`, `font-weight`, `font-style`, `border-color` |
+XMinder models only a small part of the XMind topic format, so the model is **not**
+used to rebuild the file. Instead:
 
-Everything else in the original file — relationships, boundaries, summaries,
-attachments/images, custom themes, non-default structures, thumbnails — is **not**
-carried over, because the file is rebuilt from the internal model. Adding
-pass-through preservation for unknown JSON is the single highest-value fidelity
-improvement (see "Ideas" below).
+- `parseXMind` keeps the original JSON of every sheet (`XMindData.rawSheet`) and of
+  every topic (`XMindNode.raw`).
+- `serializeXMind` starts from that raw JSON and overwrites only the fields the
+  editor can change: `title`, `children.attached` and `branch` (folded). Everything
+  else — `notes` (plain *and* `realHTML`), `labels`, `markers`, `href`, `style`,
+  `summaries`, `boundaries`, `relationships`, `image`, `extensions`,
+  `children.detached`, sheet `theme` / `structureClass` / `extensions` — is written
+  back exactly as it was read.
+- `xmind/convert.ts` carries the raw object through the editor: `indexXMindNodes`
+  indexes the parsed tree by id, and `mindElixirNodeToXMindNode` spreads the
+  previously parsed node, so a node keeps everything while it is renamed, dragged,
+  folded or restored by undo.
+- The archive itself is reused: `serializeXMind(data, originalBuffer)` loads the
+  original ZIP, replaces `content.json`, merges `metadata.json` (unknown keys kept,
+  `creator` updated) and leaves every other entry — `Thumbnails/`, `Revisions/`,
+  `resources/`, XMind's own `manifest.json` — untouched. A brand new map simply has
+  no original buffer.
+
+This is covered by a round-trip test: build a `.xmind` containing all of the above,
+parse it, edit the tree through the same converters the view uses, serialize with
+the original archive, then assert that every unmodeled field and archive entry
+survived and that the edited fields actually changed.
 
 ## Testing
 
-There is no automated test suite yet. The pure modules are the best first target:
+`npm test` runs `test/roundtrip.mjs`: it builds a `.xmind` containing every field
+XMinder does not model, runs the parse → edit → save path (through the same
+converters the view uses) and asserts nothing was dropped. It bundles the modules
+under test with esbuild first, because `xmind/*` imports `i18n`, which imports
+`obsidian` at runtime.
 
-- `xmind/parser.ts` and `xmind/serializer.ts` — parse → serialize → parse round-trips
-  against real `.xmind` fixtures.
+Still uncovered, and worth adding next:
+
 - `xmind/canvas.ts` — deterministic string output.
-- `LayoutEngine.ts` — the custom layout maths (subtree heights, level gaps), which
-  is currently only covered by manual testing.
-
-A CI gate for `typecheck` + `eslint` + `build` on pull requests is also missing;
-the release workflow only runs on tags.
+- `LayoutEngine.ts` — the custom layout maths (subtree heights, level gaps), today
+  only covered by manual testing.
+- A CI gate for `typecheck` + `eslint` + `test` + `build` on pull requests; the
+  release workflow only runs on tags.
 
 ## Release process
 
@@ -195,8 +210,9 @@ on older apps keep getting a compatible release:
 
 ## Ideas / known gaps
 
-- Preserve unknown `content.json` fields on save (see the fidelity table above).
 - Import: Markdown outline → mind map, OPML / FreeMarker / Mermaid → mind map.
 - Export: PNG / SVG (mind-elixir can already render both), Markdown outline.
-- Node search, notes/labels editing, collapse-all.
+- Editing the data XMinder currently only preserves: notes, labels, markers,
+  relationships, boundaries, summaries.
+- Node search and collapse-all.
 - Atomic writes + backup before overwriting a `.xmind` file.

@@ -62,9 +62,11 @@ function parseContentJson(raw: string): XMindMultiSheetData {
     rootTopic: mapJsonTopic(sheet.rootTopic),
     title: sheet.title ?? sheet.rootTopic?.title ?? t.defaults.mindMap,
     theme: extractThemeName(sheet.theme),
+    // kept so unmodeled sheet data (theme, structure, extensions) round-trips
+    rawSheet: sheet,
   }));
 
-  return { sheets };
+  return { sheets, sourceFormat: "json" };
 }
 
 function mapJsonTopic(topic: XMindContentJsonTopic): XMindNode {
@@ -75,6 +77,10 @@ function mapJsonTopic(topic: XMindContentJsonTopic): XMindNode {
   const node: XMindNode = {
     id: topic.id ?? generateId(),
     title: topic.title ?? "",
+    // base for writing the topic back: everything XMinder does not model
+    // (summaries, boundaries, relationships, image, extensions, detached
+    // children, ...) is preserved from here
+    raw: topic,
   };
 
   // Children — XMind stores them under children.attached
@@ -184,7 +190,7 @@ function parseContentXml(raw: string): XMindMultiSheetData {
     });
   }
 
-  return { sheets };
+  return { sheets, sourceFormat: "xml" };
 }
 
 function mapXmlTopic(el: Element): XMindNode {

@@ -168,20 +168,24 @@ The preview height is configurable in *Settings → XMinder*.
 XMinder reads and writes `.xmind` archives (ZIP + `content.json`) and can also read
 legacy `content.xml`, which is upgraded to `content.json` on first save.
 
-When you edit and save a map in XMinder, the file is rebuilt from the fields
-XMinder understands:
+**Editing in XMinder does not strip the rest of the file.** Every topic keeps the
+original entry it was read from, so only the fields the editor can actually change
+are rewritten — the topic text, the child order/nesting, and the folded state.
+What XMind stores but XMinder does not display stays in the file:
 
-| Round-tripped | Not carried over |
-|---------------|------------------|
-| Topic titles and hierarchy | Relationships, boundaries and summaries |
-| Notes (plain text) | Attachments and images |
-| Labels, markers, hyperlinks | Custom themes and non-default structures |
-| Folded branches | Thumbnails and other XMind-only data |
-| Basic style: background/text color, font size, weight, style, border color | |
+| Preserved as-is | Rewritten only when you edit it |
+|-----------------|---------------------------------|
+| Notes (plain **and** rich text), labels, markers, hyperlinks | Topic text |
+| Relationships, boundaries, summaries and summary topics | Parent/child structure (add, delete, drag) |
+| Attachments and images (`resources/…`) | Collapsed / expanded state |
+| Floating (detached) topics | |
+| Sheet theme, structure class and extensions | |
+| Everything else in the archive: thumbnails, revisions, XMind's own `manifest.json`, other metadata | |
 
-**Keep a copy of the original** if you rely on anything in the right-hand column,
-and do that editing in the XMind desktop app. Improving this round-trip fidelity
-is tracked in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#ideas--known-gaps).
+Only `content.json` is regenerated, and `metadata.json` is merged rather than
+replaced; every other archive entry is carried over untouched. This round trip is
+covered by a test that parses a map containing all of the above, edits it, saves
+and parses it again — see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#xmind-file-format).
 
 ### Platform support
 
@@ -199,8 +203,10 @@ No. XMinder renders and edits maps on its own; the *Open with XMind App* entry i
 optional and only useful if you also have XMind installed.
 
 **Will my files still open in XMind?**
-Yes — XMinder writes the standard `.xmind` format. Note the fidelity table above:
-XMinder-only editing does not preserve some XMind-specific features.
+Yes — XMinder writes the standard `.xmind` format, and everything XMind stores but
+XMinder does not display (notes, labels, markers, relationships, boundaries,
+summaries, attachments, floating topics, themes) is carried over untouched. Only
+the topics you actually edit are changed.
 
 **Where are my maps stored?**
 Exactly where you put them, inside your vault. They are plain files, so your

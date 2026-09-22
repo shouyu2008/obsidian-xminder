@@ -78,4 +78,18 @@ export default defineConfig([
       "no-undef": "error",
     },
   },
+  {
+    // Test harness: Node-only, never shipped to Obsidian, so the plugin-runtime
+    // rules about Node modules and console output do not apply.
+    files: ["test/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        Buffer: "readonly",
+      },
+    },
+    rules: {
+      "obsidianmd/no-nodejs-modules": "off",
+      "obsidianmd/rule-custom-message": "off",
+    },
+  },
 ]);

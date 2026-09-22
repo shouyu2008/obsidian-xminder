@@ -13,10 +13,11 @@ import type { MindElixirData, MindElixirInstance, NodeObj, Topic } from "mind-el
 import { parseXMind } from "../xmind/parser";
 import { serializeXMind } from "../xmind/serializer";
 import { convertToCanvas } from "../xmind/canvas";
-import type { XMindNode, XMindData } from "../xmind/types";
+import type { XMindData } from "../xmind/types";
 import type XMindPlugin from "../main";
 import { i18n } from "../i18n";
 import { customLinkDiv } from "./LayoutEngine";
+import { indexXMindNodes, mindElixirToXMindData, xmindNodeToMindElixirNode } from "../xmind/convert";
 import type { LocalMindElixirData, LocalNodeObj } from "./LayoutEngine";
 
 export const XMIND_VIEW_TYPE = "xmind-view";
@@ -56,6 +57,14 @@ export class XMindView extends FileView {
   private allSheets: XMindData[] = [];
   /** Index of the currently displayed sheet */
   private activeSheetIndex = 0;
+  /** Which entry the file was parsed from (json vs legacy xml) */
+  private sourceFormat: "json" | "xml" = "json";
+  /**
+   * The archive as it was read, used as the base when saving so entries XMinder
+   * does not understand (thumbnails, revisions, attachments, XMind's own
+   * manifest, ...) are carried over instead of being dropped.
+   */
+  private originalBuffer: ArrayBuffer | null = null;
   /** Header title element while it is being edited in place */
   private headerTitleEl: HTMLElement | null = null;
   private headerRenameRegistered = false;
@@ -167,6 +176,8 @@ export class XMindView extends FileView {
       );
       const multiSheet = await parseXMind(buffer);
       this.allSheets = multiSheet.sheets;
+      this.sourceFormat = multiSheet.sourceFormat ?? "json";
+      this.originalBuffer = buffer;
       this.activeSheetIndex = 0;
       this.renderActiveSheet();
     } catch (err) {
@@ -196,7 +207,8 @@ export class XMindView extends FileView {
   private syncCurrentSheetData(): void {
     if (!this.mind) return;
     const meData = this.mind.getData();
-    const xmindData = mindElixirToXMindData(meData);
+    const previous = indexXMindNodes(this.allSheets[this.activeSheetIndex].rootTopic);
+    const xmindData = mindElixirToXMindData(meData, previous);
     this.allSheets[this.activeSheetIndex] = {
       ...this.allSheets[this.activeSheetIndex],
       rootTopic: xmindData.rootTopic,
@@ -950,10 +962,14 @@ export class XMindView extends FileView {
     try {
       // Sync current sheet edits, then save all sheets
       this.syncCurrentSheetData();
-      const buffer = await serializeXMind({ sheets: this.allSheets });
+      const buffer = await serializeXMind(
+        { sheets: this.allSheets, sourceFormat: this.sourceFormat },
+        this.originalBuffer ?? undefined
+      );
       // Save through the Vault API so Obsidian's file index and modification
       // time stay in sync (vault.adapter writes bypass the Vault cache).
       await this.app.vault.modifyBinary(this.file, buffer);
+      this.originalBuffer = buffer;
       this.isDirty = false;
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
@@ -1013,38 +1029,6 @@ export function xmindDataToMindElixir(data: XMindData): MindElixirData {
   return {
     nodeData: xmindNodeToMindElixirNode(data.rootTopic),
   };
-}
-
-export function xmindNodeToMindElixirNode(node: XMindNode): NodeObj {
-  const meNode: NodeObj = {
-    id: node.id,
-    topic: node.title,
-    children: (node.children || []).map(xmindNodeToMindElixirNode),
-  };
-  if (node.notes) meNode.note = node.notes;
-  if (node.style?.background) {
-    meNode.style = { background: node.style.background };
-  }
-  return meNode;
-}
-
-function mindElixirToXMindData(data: MindElixirData): XMindData {
-  return {
-    rootTopic: mindElixirNodeToXMindNode(data.nodeData),
-  };
-}
-
-function mindElixirNodeToXMindNode(node: NodeObj): XMindNode {
-  const xnode: XMindNode = {
-    id: node.id,
-    title: node.topic,
-    children: (node.children || []).map(mindElixirNodeToXMindNode),
-  };
-  if (node.note) xnode.notes = node.note;
-  if (node.style?.background) {
-    xnode.style = { background: node.style.background };
-  }
-  return xnode;
 }
 
 export function escapeMermaid(text: string): string {
