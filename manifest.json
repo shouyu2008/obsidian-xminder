@@ -1,7 +1,7 @@
 {
   "id": "xminder",
   "name": "XMinder",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "minAppVersion": "1.13.0",
   "description": "Create, edit, and embed XMind mind maps in your notes. Full mindmap round-trip keeps .xmind files compatible with the XMind app, plus Mermaid and Canvas export.",
   "author": "shouyu2008",
