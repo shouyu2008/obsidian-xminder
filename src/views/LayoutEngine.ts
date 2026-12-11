@@ -324,6 +324,10 @@ export function tagTopicLevels(nodesEl: HTMLElement): void {
     }
     // level 4 and deeper share the smallest style
     tpc.dataset.level = String(Math.min(level, 4));
+    // Guard against stale editing attributes if DOM changed without blur
+    if (tpc.hasAttribute("data-xmind-editing") && !tpc.querySelector(":scope > #input-box")) {
+      delete tpc.dataset.xmindEditing;
+    }
   });
 }
 

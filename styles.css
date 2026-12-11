@@ -593,22 +593,24 @@ body .xmind-embed-container .map-container {
      1. the original span.text stays visible behind the input (text over text);
      2. as soon as the typed text is wider than the node, the input box escapes
         the node box and overlaps its neighbours.
-   XMindView patches beginEdit to move the input box into the topic's flow (the
+   XMindView patches editTopic to move the input box into the topic's flow (the
    overlay geometry is written as inline styles, which only an inline write can
-   override) and marks the topic with .xmind-editing. The topic is then sized by
-   the input box, so the node grows and wraps exactly like it will after the
-   edit, while the original text is hidden so the two never overlap.
+   override) and marks the topic with data-xmind-editing (a data attribute
+   survives mind-elixir's direct `tpc.className = ...` assignments in
+   selectNode/unselectNode). The topic is then sized by the input box, so the
+   node grows and wraps exactly like it will after the edit, while the
+   original text is hidden so the two never overlap.
 
    The topic also needs an intrinsic width: topic and input box would otherwise
    size each other (both shrink-to-fit) and the pair collapses to one character,
    which stacks the text vertically.
    -------------------------------------------------------------------------- */
-.xmind-mind-wrapper .map-container [data-nodeid].xmind-editing {
+.xmind-mind-wrapper .map-container [data-nodeid][data-xmind-editing] {
   width: max-content;
 }
 
-.xmind-mind-wrapper .map-container [data-nodeid].xmind-editing > .text,
-body .xmind-embed-container .map-container [data-nodeid].xmind-editing > .text {
+.xmind-mind-wrapper .map-container [data-nodeid][data-xmind-editing] > .text,
+body .xmind-embed-container .map-container [data-nodeid][data-xmind-editing] > .text {
   display: none;
 }
 
